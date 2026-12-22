@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ma do T(D)EE - คำนวณ BMI & TDEE สุดคิวท์</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Mali (ฟอนต์ลายมือน่ารัก อ่านง่าย) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js สำหรับวาดกราฟเปรียบเทียบ BMI และน้ำหนัก -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        'mali': ['Mali', 'sans-serif'],
+                    },
+                    colors: {
+                        'cream': '#FDF6EC',
+                        'cream-dark': '#F5E6D3',
+                        'choco': '#6D4C41',
+                        'choco-light': '#8D6E63',
+                        'choco-dark': '#4E342E',
+                        'turq': '#4DB6AC',
+                        'turq-light': '#B2DFDB',
+                        'turq-dark': '#00897B',
+                        'soft-pink': '#FFAB91',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Mali', sans-serif;
+            background-color: #FDF6EC;
+            color: #4E342E;
+            /* ลายโพกาดอท (Polka Dot) น่ารักๆ สลับจุดสีครีมเข้มและเทอร์ควอยซ์อ่อน */
+            background-image: 
+                radial-gradient(#E8D5C4 5px, transparent 5px),
+                radial-gradient(#B2DFDB 4px, transparent 4px);
+            background-size: 48px 48px;
+            background-position: 0 0, 24px 24px;
+        }
+
+        /* สไตล์กล่องขอบเส้นลายการ์ตูนน่ารัก */
+        .cute-card {
+            background: #FFFFFF;
+            border: 3px solid #6D4C41;
+            border-radius: 28px;
+            box-shadow: 0 8px 0 #6D4C41;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        /* สไตล์ช่องกรอกข้อมูล */
+        .cute-input {
+            border: 2.5px solid #8D6E63;
+            border-radius: 16px;
+            background-color: #FDF6EC;
+            color: #4E342E;
+            transition: all 0.2s ease;
+        }
+        .cute-input:focus {
+            outline: none;
+            border-color: #4DB6AC;
+            background-color: #FFFFFF;
+            box-shadow: 0 0 0 4px rgba(77, 182, 172, 0.25);
+        }
+
+        /* สไตล์ปุ่มเลือกเพศ */
+        .gender-radio:checked + label {
+            background-color: #B2DFDB;
+            border-color: #00897B;
+            color: #004D40;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 0 #00897B;
+        }
+
+        /* สไตล์ปุ่ม Aon Mai? */
+        .cute-btn {
+            background-color: #4DB6AC;
+            color: #FFFFFF;
+            border: 3px solid #4E342E;
+            border-radius: 20px;
+            box-shadow: 0 6px 0 #4E342E;
+            transition: all 0.15s ease;
+        }
+        .cute-btn:hover {
+            background-color: #26A69A;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #4E342E;
+        }
+        .cute-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #4E342E;
+        }
+
+        /* ซ่อนลูกศรในช่อง number */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+
+        /* Animation ลอยตัวเบาๆ สำหรับของตกแต่ง */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(3deg); }
+        }
+        .floating {
+            animation: float 4s ease-in-out infinite;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.9); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen py-6 px-4 sm:py-10 sm:px-6 flex flex-col items-center justify-center">
+
+    <!-- ของตกแต่งลอยตัวด้านหลัง (ซ่อนบนจอมือถือเล็กมาก) -->
+    <div class="fixed top-6 left-6 hidden md:block floating opacity-70 pointer-events-none">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="32" r="24" fill="#B2DFDB" stroke="#6D4C41" stroke-width="3"/>
+            <path d="M24 28C24 26.8954 24.8954 26 26 26C27.1046 26 28 26.8954 28 28" stroke="#6D4C41" stroke-width="3" stroke-linecap="round"/>
+            <path d="M36 28C36 26.8954 36.8954 26 38 26C39.1046 26 40 26.8954 40 28" stroke="#6D4C41" stroke-width="3" stroke-linecap="round"/>
+            <path d="M26 38C28 41 36 41 38 38" stroke="#6D4C41" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+    </div>
+    <div class="fixed bottom-10 right-8 hidden md:block floating opacity-70 pointer-events-none" style="animation-delay: 1.5s;">
+        <svg width="70" height="70" viewBox="0 0 64 64" fill="none">
+            <path d="M32 10L38 24L53 26L42 36L45 51L32 43L19 51L22 36L11 26L26 24L32 10Z" fill="#FFAB91" stroke="#6D4C41" stroke-width="3" stroke-linejoin="round"/>
+        </svg>
+    </div>
+
+    <!-- คอนเทนเนอร์หลัก -->
+    <main class="w-full max-w-4xl mx-auto">
+        
+        <!-- Header โลโก้และชื่อแอป -->
+        <header class="text-center mb-6 sm:mb-8">
+            <div class="inline-flex items-center justify-center bg-white border-3 border-choco rounded-full px-6 py-2 shadow-[0_4px_0_#6D4C41] mb-3" style="border: 3px solid #6D4C41;">
+                <!-- ไอคอนหมีน้อยน่ารัก -->
+                <svg class="w-9 h-9 mr-2" viewBox="0 0 64 64" fill="none">
+                    <circle cx="18" cy="20" r="8" fill="#8D6E63" stroke="#4E342E" stroke-width="3"/>
+                    <circle cx="46" cy="20" r="8" fill="#8D6E63" stroke="#4E342E" stroke-width="3"/>
+                    <circle cx="32" cy="34" r="20" fill="#A1887F" stroke="#4E342E" stroke-width="3"/>
+                    <ellipse cx="32" cy="40" rx="9" ry="7" fill="#FDF6EC"/>
+                    <circle cx="25" cy="31" r="2.5" fill="#4E342E"/>
+                    <circle cx="39" cy="31" r="2.5" fill="#4E342E"/>
+                    <circle cx="32" cy="38" r="3" fill="#4E342E"/>
+                    <path d="M29 42C30.5 43.5 33.5 43.5 35 42" stroke="#4E342E" stroke-width="2" stroke-linecap="round"/>
+                    <circle cx="20" cy="36" r="3" fill="#FFAB91" opacity="0.6"/>
+                    <circle cx="44" cy="36" r="3" fill="#FFAB91" opacity="0.6"/>
+                </svg>
+                <h1 class="text-2xl sm:text-3xl font-bold text-choco-dark tracking-wide">
+                    Ma do <span class="text-turq-dark">T(D)EE</span>
+                </h1>
+            </div>
+            <p class="text-choco-light text-sm sm:text-base font-medium">
+                มาดูพลังงานและดัชนีมวลกายแบบน่ารักๆ กันเถอะ! 
+            </p>
+        </header>
+
+        <!-- เลย์เอาต์หลัก: มือถือ 1 คอลัมน์, iPad/Desktop 2 คอลัมน์ -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- ฝั่งซ้าย: ฟอร์มกรอกข้อมูล -->
+            <section class="lg:col-span-6 cute-card p-5 sm:p-7">
+                <div class="flex items-center gap-2 mb-5 border-b-2 border-dashed border-cream-dark pb-3">
+                    <span class="text-xl"></span>
+                    <h2 class="text-xl font-bold text-choco-dark">กรอกข้อมูลของยู</h2>
+                </div>
+
+                <!-- เลือกเพศ -->
+                <div class="mb-5">
+                    <label class="block text-sm font-bold text-choco mb-3">เพศ (สำหรับสูตรคำนวณ)</label>
+                    <div class="grid grid-cols-2 gap-4 pt-2">
+                        <!-- ชาย (Man) -->
+                        <div>
+                            <input type="radio" id="male" name="gender" value="male" class="hidden gender-radio">
+                            <label for="male" class="flex flex-col items-center justify-center p-3 pt-4 border-[3px] border-choco rounded-2xl bg-gradient-to-b from-[#E3F2FD] via-[#BBDEFB]/60 to-white cursor-pointer font-bold text-choco transition-all hover:scale-[1.02] relative shadow-[0_4px_0_#6D4C41]">
+                                <!-- ห่วงแขวนด้านบน -->
+                                <span class="w-6 h-4 rounded-t-full border-[3px] border-b-0 border-choco bg-cream absolute -top-4 left-1/2 -translate-x-1/2 flex items-center justify-center">
+                                    <span class="w-2 h-2 rounded-full border-2 border-choco bg-white mt-0.5"></span>
+                                </span>
+                                <!-- ตัวการ์ตูนชาย (Man) -->
+                                <svg class="w-16 h-16 my-1" viewBox="0 0 80 80" fill="none">
+                                    <!-- หน้าและคอ -->
+                                    <rect x="35" y="50" width="10" height="8" fill="#FFDFC4" stroke="#6D4C41" stroke-width="2.5"/>
+                                    <circle cx="40" cy="36" r="17" fill="#FFDFC4" stroke="#6D4C41" stroke-width="2.5"/>
+                                    <!-- หู -->
+                                    <circle cx="22.5" cy="37" r="3.5" fill="#FFDFC4" stroke="#6D4C41" stroke-width="2.5"/>
+                                    <circle cx="57.5" cy="37" r="3.5" fill="#FFDFC4" stroke="#6D4C41" stroke-width="2.5"/>
+                                    <!-- ทรงผมสั้นน่ารักแบบในภาพ -->
+                                    <path d="M22 33C20 20 28 14 40 14C52 14 60 20 58 33L54 27L49 32L43 26L37 32L31 26L26 32L22 33Z" fill="#8D6E63" stroke="#6D4C41" stroke-width="2.5" stroke-linejoin="round"/>
+                                    <!-- ตา -->
+                                    <circle cx="33" cy="37" r="2.2" fill="#4E342E"/>
+                                    <circle cx="47" cy="37" r="2.2" fill="#4E342E"/>
+                                    <!-- แก้มชมพู -->
+                                    <ellipse cx="29" cy="41" rx="2.5" ry="1.5" fill="#FFAB91" opacity="0.7"/>
+                                    <ellipse cx="51" cy="41" rx="2.5" ry="1.5" fill="#FFAB91" opacity="0.7"/>
+                                    <!-- ปากยิ้ม -->
+                                    <path d="M36 43C38 45.5 42 45.5 44 43" stroke="#6D4C41" stroke-width="2.2" stroke-linecap="round"/>
+                                    <!-- ตัวอักษร M เล็กๆ ด้านล่าง -->
+                                </svg>
+                                <span class="text-sm font-bold text-choco-dark mt-1">ชาย (Man)</span>
+                            </label>
+                        </div>
+                        <!-- หญิง (Women) -->
+                        <div>
+                            <input type="radio" id="female" name="gender" value="female" class="hidden gender-radio" checked>
+                            <label for="female" class="flex flex-col items-center justify-center p-3 pt-4 border-[3px] border-choco rounded-2xl bg-gradient-to-b from-[#FCE4EC] via-[#F8BBD0]/60 to-white cursor-pointer font-bold text-choco transition-all hover:scale-[1.02] relative shadow-[0_4px_0_#6D4C41]">
+                                <!-- ห่วงแขวนด้านบน -->
+                                <span class="w-6 h-4 rounded-t-full border-[3px] border-b-0 border-choco bg-cream absolute -top-4 left-1/2 -translate-x-1/2 flex items-center justify-center">
+                                    <span class="w-2 h-2 rounded-full border-2 border-choco bg-white mt-0.5"></span>
+                                </span>
+                                <!-- ตัวการ์ตูนหญิง (Women) -->
+                                <svg class="w-16 h-16 my-1" viewBox="0 0 80 80" fill="none">
+                                    <!-- หางม้ามัดด้านข้าง -->
+                                    <path d="M51 22C62 20 68 30 65 44C62 40 58 38 54 38" fill="#8D6E63" stroke="#6D4C41" stroke-width="2.5" stroke-linejoin="round"/>
+                                    <!-- ยางมัดผม -->
+                                    <circle cx="52" cy="23" r="3" fill="#F48FB1" stroke="#6D4C41" stroke-width="2"/>
+                                    <!-- หน้าและคอ -->
+                                    <rect x="33" y="50" width="10" height="8" fill="#FFDFC4" stroke="#6D4C41" stroke-width="2.5"/>
+                                    <circle cx="38" cy="36" r="17" fill="#FFDFC4" stroke="#6D4C41" stroke-width="2.5"/>
+                                    <!-- หู -->
+                                    <circle cx="20.5" cy="37" r="3.5" fill="#FFDFC4" stroke="#6D4C41" stroke-width="2.5"/>
+                                    <!-- ผมด้านหน้าและหน้าม้า -->
+                                    <path d="M20 33C19 19 27 14 38 14C49 14 55 19 55 32L49 27L44 31L38 25L32 31L26 27L20 33Z" fill="#8D6E63" stroke="#6D4C41" stroke-width="2.5" stroke-linejoin="round"/>
+                                    <!-- ตา -->
+                                    <circle cx="31" cy="37" r="2.2" fill="#4E342E"/>
+                                    <circle cx="45" cy="37" r="2.2" fill="#4E342E"/>
+                                    <!-- แก้มชมพู -->
+                                    <ellipse cx="27" cy="41" rx="2.5" ry="1.5" fill="#F48FB1" opacity="0.7"/>
+                                    <ellipse cx="49" cy="41" rx="2.5" ry="1.5" fill="#F48FB1" opacity="0.7"/>
+                                    <!-- ปากยิ้ม -->
+                                    <path d="M34 43C36 45.5 40 45.5 42 43" stroke="#6D4C41" stroke-width="2.2" stroke-linecap="round"/>
+                                </svg>
+                                <span class="text-sm font-bold text-choco-dark mt-1">หญิง (Women)</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- อายุ, น้ำหนัก, ส่วนสูง -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+                    <div>
+                        <label for="age" class="block text-sm font-bold text-choco mb-1.5">อายุ (ปี)</label>
+                        <input type="number" id="age" placeholder="เช่น 22" min="1" max="120" class="cute-input w-full px-3 py-2.5 text-center font-bold text-lg">
+                    </div>
+                    <div>
+                        <label for="weight" class="block text-sm font-bold text-choco mb-1.5">น้ำหนัก (kg)</label>
+                        <input type="number" id="weight" placeholder="เช่น 55" min="1" max="300" step="0.1" class="cute-input w-full px-3 py-2.5 text-center font-bold text-lg">
+                    </div>
+                    <div>
+                        <label for="height" class="block text-sm font-bold text-choco mb-1.5">ส่วนสูง (cm)</label>
+                        <input type="number" id="height" placeholder="เช่น 165" min="50" max="250" step="0.1" class="cute-input w-full px-3 py-2.5 text-center font-bold text-lg">
+                    </div>
+                </div>
+
+                <!-- ระดับกิจกรรม 5 ระดับ -->
+                <div class="mb-6">
+                    <label for="activity" class="block text-sm font-bold text-choco mb-2">Activity for week? (กิจกรรมที่เสียพลังงาน)</label>
+                    <select id="activity" class="cute-input w-full px-4 py-3 text-sm sm:text-base font-medium cursor-pointer">
+                        <option value="1.2">1. นั่งทำงานอยู่กับที่ แทบไม่ได้ขยับ (×1.2)</option>
+                        <option value="1.375">2. ออกกำลังกายเบาๆ 1-3 วัน/สัปดาห์ (×1.375)</option>
+                        <option value="1.55" selected>3. ออกกำลังกายปานกลาง 3-5 วัน/สัปดาห์ (×1.55)</option>
+                        <option value="1.725">4. ออกกำลังกายหนัก 6-7 วัน/สัปดาห์ (×1.725)</option>
+                        <option value="1.9">5. ออกกำลังกายหนักมาก/ใช้แรงงานทั้งวัน (×1.9)</option>
+                    </select>
+                </div>
+
+                <!-- ปุ่มกด Aon Mai? -->
+                <button id="calcBtn" onclick="calculateAll()" class="cute-btn w-full py-3.5 text-xl font-bold tracking-wide flex items-center justify-center gap-2 cursor-pointer">
+                    <span>Aon Mai? (อ้วนมั้ย)</span>
+                    <span class="text-2xl"></span>
+                </button>
+            </section>
+
+            <!-- ฝั่งขวา: แสดงผลลัพธ์ / กล่องแจ้งเตือน -->
+            <section class="lg:col-span-6 flex flex-col gap-5">
+                
+                <!-- กล่องแสดงสถานะเริ่มต้น (Welcome Box) -->
+                <div id="welcomeBox" class="cute-card p-6 sm:p-8 text-center bg-cream-dark/40">
+                    <div class="w-24 h-24 mx-auto mb-4 floating">
+                        <svg viewBox="0 0 100 100" fill="none">
+                            <circle cx="50" cy="50" r="42" fill="#B2DFDB" stroke="#6D4C41" stroke-width="4"/>
+                            <path d="M35 45C35 41.6863 37.6863 39 41 39C44.3137 39 47 41.6863 47 45" stroke="#4E342E" stroke-width="4" stroke-linecap="round"/>
+                            <path d="M53 45C53 41.6863 55.6863 39 59 39C62.3137 39 65 41.6863 65 45" stroke="#4E342E" stroke-width="4" stroke-linecap="round"/>
+                            <path d="M40 62C44 68 56 68 60 62" stroke="#4E342E" stroke-width="4" stroke-linecap="round"/>
+                            <circle cx="30" cy="53" r="5" fill="#FFAB91" opacity="0.7"/>
+                            <circle cx="70" cy="53" r="5" fill="#FFAB91" opacity="0.7"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-bold text-choco-dark mb-2">พร้อมดูผลหรือยังน้า?</h3>
+                    <p class="text-choco-light text-sm sm:text-base">
+                        กรอกข้อมูลด้านซ้ายให้ครบแล้วกดปุ่ม <br>
+                        <span class="font-bold text-turq-dark">"Aon Mai? (อ้วนมั้ย)"</span> ได้เลยครับ!
+                    </p>
+                </div>
+
+                <!-- กล่องแจ้งเตือนเมื่อข้อมูลผิดพลาด (Error Box) -->
+                <div id="errorBox" class="hidden cute-card p-6 text-center bg-[#FFF3E0] border-[#D84315] pop-in" style="border-color: #BF360C; box-shadow: 0 6px 0 #BF360C;">
+                    <div class="text-4xl mb-2"></div>
+                    <h3 id="errorTitle" class="text-xl font-bold text-[#BF360C] mb-1">ผิ๊ดแล่ว ยูลองดูอีกรอบ</h3>
+                    <p id="errorMsg" class="text-choco text-sm sm:text-base">กรุณากรอกข้อมูลให้ครบถ้วนและถูกต้องนะ</p>
+                </div>
+
+                <!-- กล่องแสดงผลลัพธ์ (Result Box) -->
+                <div id="resultBox" class="hidden cute-card p-5 sm:p-7 pop-in">
+                    <div class="flex items-center justify-between border-b-2 border-dashed border-cream-dark pb-3 mb-4">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xl">✨</span>
+                            <h2 class="text-xl font-bold text-choco-dark">ตะ แน่ว! ผลลัพธ์ของ You</h2>
+                        </div>
+                        <span id="statusBadge" class="px-3 py-1 rounded-full text-xs font-bold border-2 border-choco-dark bg-turq-light text-choco-dark">
+                            ปกติ
+                        </span>
+                    </div>
+
+                    <!-- การ์ดตัวเลข BMI & TDEE -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                        <!-- BMI -->
+                        <div class="bg-cream border-2 border-choco rounded-2xl p-4 text-center">
+                            <p class="text-xs font-bold text-choco-light uppercase tracking-wider mb-1">BMI = อ้วนมั้ยจ๊ะ</p>
+                            <p id="bmiValue" class="text-4xl font-bold text-choco-dark mb-1">0.00</p>
+                            <p id="bmiLabel" class="text-sm font-bold text-turq-dark">-</p>
+                        </div>
+                        <!-- TDEE -->
+                        <div class="bg-turq-light/40 border-2 border-turq-dark rounded-2xl p-4 text-center">
+                            <p class="text-xs font-bold text-turq-dark uppercase tracking-wider mb-1">TDEE = ทำอะไรต่อดีนะ?</p>
+                            <p id="tdeeValue" class="text-4xl font-bold text-choco-dark mb-1">0</p>
+                            <p class="text-sm font-bold text-choco">kcal / day</p>
+                        </div>
+                    </div>
+
+                    <!-- ค่า BMR เล็กๆ น่ารัก -->
+                    <div class="bg-cream-dark/50 rounded-xl px-4 py-2 text-center text-xs sm:text-sm text-choco mb-5 border border-choco-light/30">
+                        พลังงานพื้นฐานตอนพักผ่อน (BMR): <span id="bmrValue" class="font-bold text-choco-dark">0</span> kcal/วัน
+                    </div>
+
+                    <!-- สิ่งที่ควรปฏิบัติ -->
+                    <div class="bg-white border-2 border-dashed border-turq rounded-2xl p-4">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="text-lg"></span>
+                            <h3 class="font-bold text-turq-dark text-base">สิ่งที่ควรปฏิบัติ</h3>
+                        </div>
+                        <p id="adviceText" class="text-sm text-choco leading-relaxed">
+                            -
+                        </p>
+                    </div>
+
+                    <!-- ปุ่มบันทึกผลลงสมุดสุขภาพ -->
+                    <button id="saveHistoryBtn" onclick="saveCurrentRecord()" class="mt-4 w-full py-2.5 px-4 bg-cream border-2 border-choco rounded-2xl font-bold text-choco-dark hover:bg-cream-dark transition-all flex items-center justify-center gap-2 shadow-[0_3px_0_#6D4C41] active:translate-y-[2px] active:shadow-[0_1px_0_#6D4C41] cursor-pointer">
+                        <span>💾</span>
+                        <span>บันทึกผลนี้ลง My Health Dashboard</span>
+                    </button>
+                    <p id="saveToast" class="hidden text-center text-xs font-bold text-turq-dark mt-2">✨ บันทึกข้อมูลเรียบร้อยแล้ว!</p>
+                </div>
+
+                <!-- ปุ่มเปิด/ปิด My Health Dashboard (อยู่ใต้ตำแหน่งแสดงผล BMI และ TDEE) -->
+                <button onclick="toggleDashboard()" class="w-full py-3.5 px-5 bg-choco text-white border-3 border-choco-dark rounded-2xl font-bold text-base sm:text-lg shadow-[0_5px_0_#4E342E] hover:bg-choco-light transition-all active:translate-y-[3px] active:shadow-[0_2px_0_#4E342E] flex items-center justify-center gap-2 cursor-pointer" style="border: 3px solid #4E342E;">
+                    <span>📓</span>
+                    <span>My Health Dashboard (สมุดบันทึกสุขภาพส่วนตัว)</span>
+                </button>
+
+                <!-- การ์ดเกร็ดความรู้ + ตัวละครผู้หญิงผมหางม้า (ตามภาพร่าง iPad & มือถือ) -->
+                <div class="relative mt-2 pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#E0F2F1] border-[3px] border-choco rounded-3xl p-4 sm:p-5 shadow-[0_6px_0_#6D4C41]">
+                    <!-- การ์ดเกร็ดความรู้ทรงขวดน้ำสีฟ้า -->
+                    <div class="flex-1 bg-white/90 border-[2.5px] border-turq-dark rounded-2xl p-3.5 relative shadow-sm w-full">
+                        <div class="inline-flex items-center gap-1.5 bg-turq-light px-3 py-0.5 rounded-full border-2 border-turq-dark text-xs font-bold text-choco-dark mb-2">
+                            <span>💧</span>
+                            <span>เกร็ดความรู้</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-choco-dark font-medium leading-relaxed">
+                            ดื่มน้ำให้เพียงพอ วันละ 6-8 แก้ว และออกกำลังกายสม่ำเสมอ เพื่อสุขภาพที่ดีในทุกๆ วันนะคะ ♡
+                        </p>
+                    </div>
+
+                    <!-- ตัวละครผู้หญิงผมหางม้า + กล่องคำพูด "อย่าลืมดูแลตัวเองนะคะ" -->
+                    <div class="flex flex-col items-center shrink-0 relative pt-4">
+                        <div class="absolute -top-3 right-0 bg-white border-2 border-choco rounded-2xl px-2.5 py-1 text-[11px] font-bold text-choco-dark shadow-sm whitespace-nowrap">
+                            อย่าลืมดูแลตัวเองนะคะ
+                        </div>
+                        <svg class="w-24 h-24 sm:w-28 sm:h-28" viewBox="0 0 120 120" fill="none">
+                            <!-- หางม้ามัดด้านข้าง -->
+                            <path d="M74 32C92 28 100 44 96 64C90 58 84 54 78 54" fill="#8D6E63" stroke="#6D4C41" stroke-width="3" stroke-linejoin="round"/>
+                            <!-- โบว์สีชมพู -->
+                            <circle cx="76" cy="34" r="5" fill="#F48FB1" stroke="#6D4C41" stroke-width="2.5"/>
+                            <!-- เสื้อสีชมพูน่ารัก -->
+                            <path d="M40 72C40 66 50 62 60 62C70 62 80 66 80 72L86 105H34L40 72Z" fill="#F8BBD0" stroke="#6D4C41" stroke-width="3" stroke-linejoin="round"/>
+                            <!-- กางเกง/กระโปรงสีน้ำตาลอ่อน -->
+                            <rect x="42" y="96" width="36" height="14" rx="4" fill="#D7CCC8" stroke="#6D4C41" stroke-width="3"/>
+                            <!-- มือถือขวดน้ำ -->
+                            <rect x="82" y="66" width="12" height="22" rx="4" fill="#B2DFDB" stroke="#00897B" stroke-width="2.5"/>
+                            <rect x="85" y="62" width="6" height="4" rx="1" fill="#00897B"/>
+                            <!-- หน้าและผม -->
+                            <circle cx="60" cy="46" r="21" fill="#FFDFC4" stroke="#6D4C41" stroke-width="3"/>
+                            <path d="M39 42C38 24 48 18 60 18C72 18 81 24 81 41L74 34L68 39L60 32L52 39L46 34L39 42Z" fill="#8D6E63" stroke="#6D4C41" stroke-width="3" stroke-linejoin="round"/>
+                            <!-- ตาและแก้ม -->
+                            <circle cx="52" cy="47" r="2.5" fill="#4E342E"/>
+                            <circle cx="68" cy="47" r="2.5" fill="#4E342E"/>
+                            <ellipse cx="47" cy="52" rx="3.5" ry="2" fill="#F48FB1" opacity="0.7"/>
+                            <ellipse cx="73" cy="52" rx="3.5" ry="2" fill="#F48FB1" opacity="0.7"/>
+                            <path d="M55 54C57.5 57 62.5 57 65 54" stroke="#6D4C41" stroke-width="2.5" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+
+        <!-- ส่วนแสดงผล My Health Dashboard (ซ่อนไว้เริ่มต้น จะเปิดเมื่อกดปุ่ม) -->
+        <section id="dashboardSection" class="hidden mt-8 cute-card p-5 sm:p-7 pop-in">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-dashed border-cream-dark pb-4 mb-6">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">📊</span>
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-bold text-choco-dark">My Health Dashboard</h2>
+                        <p class="text-xs text-choco-light">สมุดบันทึกสุขภาพส่วนตัว & กราฟเปรียบเทียบย้อนหลัง</p>
+                    </div>
+                </div>
+                <button onclick="clearAllHistory()" class="px-3 py-1.5 bg-[#FFF3E0] text-[#BF360C] border-2 border-[#BF360C] rounded-xl text-xs font-bold hover:bg-[#FFE0B2] transition-all cursor-pointer">
+                    🗑️ ล้างประวัติทั้งหมด
+                </button>
+            </div>
+
+            <!-- กราฟแสดงการเปลี่ยนแปลง BMI และน้ำหนัก -->
+            <div class="bg-cream/60 border-2 border-choco-light/40 rounded-2xl p-4 mb-6">
+                <h3 class="text-sm font-bold text-choco-dark mb-3 text-center">กราฟแนวโน้มน้ำหนัก (kg) และค่า BMI</h3>
+                <div class="relative w-full h-64 sm:h-72">
+                    <canvas id="healthChart"></canvas>
+                </div>
+                <p id="noChartDataMsg" class="hidden text-center text-sm text-choco-light py-6">
+                    ยังไม่มีข้อมูลบันทึกเลย ลองคำนวณแล้วกด <b>"บันทึกผลนี้ลง My Health Dashboard"</b> ดูนะ!
+                </p>
+            </div>
+
+            <!-- ตารางประวัติการคำนวณ -->
+            <div class="overflow-x-auto rounded-2xl border-2 border-choco">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-cream-dark text-choco-dark">
+                            <th class="p-3 font-bold whitespace-nowrap">วันที่บันทึก</th>
+                            <th class="p-3 font-bold text-center whitespace-nowrap">อายุ</th>
+                            <th class="p-3 font-bold text-center whitespace-nowrap">น้ำหนัก (kg)</th>
+                            <th class="p-3 font-bold text-center whitespace-nowrap">ส่วนสูง (cm)</th>
+                            <th class="p-3 font-bold text-center whitespace-nowrap">BMI</th>
+                            <th class="p-3 font-bold text-center whitespace-nowrap">TDEE (kcal)</th>
+                            <th class="p-3 font-bold text-center whitespace-nowrap">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody" class="bg-white divide-y divide-cream-dark">
+                        <!-- ข้อมูลจะถูกเพิ่มด้วย JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="text-center mt-10 mb-20 text-xs text-choco-light">
+            <p>Ma do T(D)EE • คำนวณด้วยสูตร Mifflin-St Jeor (เหมาะสำหรับผู้ใหญ่อายุ 18 ปีขึ้นไป)</p>
+            <p class="mt-1 opacity-80">ออกแบบด้วยความน่ารัก คุมโทนสีน้ำตาล - เทอร์ควอยซ์ - ครีม </p>
+        </footer>
+    </main>
+
+    <!-- ส่วนเกร็ดความรู้ (ซ่อนไว้เริ่มต้น จะเปิดเมื่อกดเมนูความรู้) -->
+    <div id="knowledgeModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="cute-card max-w-md w-full p-6 bg-cream relative pop-in">
+            <button onclick="closeKnowledge()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-cream-dark border-2 border-choco font-bold text-choco-dark flex items-center justify-center cursor-pointer">✕</button>
+            <div class="text-center mb-4">
+                <div class="inline-block bg-turq-light/60 border-2 border-turq-dark rounded-2xl px-4 py-1 text-sm font-bold text-turq-dark mb-2">
+                    💡 เกร็ดความรู้สุขภาพ
+                </div>
+                <h3 class="text-lg font-bold text-choco-dark">อย่าลืมดูแลตัวเองนะคะ!</h3>
+            </div>
+            <ul class="space-y-2.5 text-sm text-choco bg-white p-4 rounded-2xl border-2 border-dashed border-choco-light">
+                <li>💧 ดื่มน้ำให้เพียงพอ วันละ 6-8 แก้ว ช่วยให้ระบบเผาผลาญทำงานดี</li>
+                <li>🥗 ทานอาหารให้ครบ 5 หมู่ ลดหวาน มัน เค็ม เพื่อสุขภาพระยะยาว</li>
+                <li>🏃‍♀️ ออกกำลังกายสม่ำเสมอ อย่างน้อยสัปดาห์ละ 3-5 วัน</li>
+                <li>😴 พักผ่อนให้เพียงพอ 7-8 ชั่วโมง ร่างกายจะได้ฟื้นฟูเต็มที่</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- แถบเมนูด้านล่าง (Bottom Navigation Bar ตามแบบร่างในใบงาน) -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t-[3px] border-choco shadow-[0_-4px_12px_rgba(109,76,65,0.15)] z-40 px-2 py-2">
+        <div class="max-w-lg mx-auto grid grid-cols-4 gap-1 text-center items-end">
+            <button onclick="scrollToTop()" class="flex flex-col items-center justify-center py-1 rounded-xl hover:bg-cream transition-colors cursor-pointer">
+                <span class="text-xl">🏠</span>
+                <span class="text-[11px] font-bold text-choco-dark">หน้าแรก</span>
+            </button>
+            <button onclick="openKnowledge()" class="flex flex-col items-center justify-center py-1 rounded-xl hover:bg-cream transition-colors cursor-pointer">
+                <span class="text-xl">📖</span>
+                <span class="text-[11px] font-bold text-choco-dark">ความรู้</span>
+            </button>
+            <button onclick="toggleDashboard()" class="flex flex-col items-center justify-center -mt-4 cursor-pointer group">
+                <span class="w-12 h-12 rounded-full bg-turq-light border-[3px] border-choco shadow-[0_3px_0_#6D4C41] flex items-center justify-center text-2xl group-hover:-translate-y-0.5 transition-transform">📊</span>
+                <span class="text-[11px] font-bold text-turq-dark mt-0.5">ประวัติ</span>
+            </button>
+            <button onclick="resetForm()" class="flex flex-col items-center justify-center py-1 rounded-xl hover:bg-cream transition-colors cursor-pointer">
+                <span class="text-xl">⚙️</span>
+                <span class="text-[11px] font-bold text-choco-dark">ล้างค่า</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        // ตัวแปรเก็บผลลัพธ์ล่าสุดเพื่อนำไปบันทึก และตัวแปรกราฟ
+        let latestCalculation = null;
+        let healthChartInstance = null;
+        const STORAGE_KEY = 'mado_tdee_health_history';
+
+        function calculateAll() {
+            // ซ่อนกล่องทั้งหมดก่อนแสดงผลใหม่
+            const welcomeBox = document.getElementById('welcomeBox');
+            const errorBox = document.getElementById('errorBox');
+            const resultBox = document.getElementById('resultBox');
+            const errorTitle = document.getElementById('errorTitle');
+            const errorMsg = document.getElementById('errorMsg');
+
+            welcomeBox.classList.add('hidden');
+            errorBox.classList.add('hidden');
+            resultBox.classList.add('hidden');
+
+            // ดึงค่าจากฟอร์ม
+            const gender = document.querySelector('input[name="gender"]:checked').value;
+            const age = parseFloat(document.getElementById('age').value);
+            const weight = parseFloat(document.getElementById('weight').value);
+            const height = parseFloat(document.getElementById('height').value);
+            const activityMultiplier = parseFloat(document.getElementById('activity').value);
+
+            // ตรวจสอบข้อมูลไม่ครบหรือไม่ถูกต้อง
+            if (isNaN(age) || isNaN(weight) || isNaN(height) || age <= 0 || weight <= 0 || height <= 0 || age > 120 || weight > 300 || height < 50 || height > 250) {
+                errorTitle.textContent = "ผิ๊ดแล่ว ยูลองดูอีกรอบ";
+                errorMsg.textContent = "กรุณากรอก อายุ, น้ำหนัก และส่วนสูง ให้ครบถ้วนและเป็นตัวเลขที่สมเหตุสมผลนะ ";
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            // ตรวจสอบอายุต่ำกว่า 18 ปี
+            if (age < 18) {
+                errorTitle.textContent = "ผิ๊ดแล่ว ยูลองดูอีกรอบ";
+                errorMsg.textContent = "แอปนี้ใช้สูตรสำหรับผู้ใหญ่อายุ 18 ปีขึ้นไปนะจ๊ะ วัยรุ่นที่อายุต่ำกว่า 18 ปี ร่างกายยังเติบโตอยู่ ไม่เหมาะกับสูตรผู้ใหญ่ครับ ";
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            // 1. คำนวณ BMI = น้ำหนัก (kg) / [ส่วนสูง (cm)/100]^2
+            const heightInMeters = height / 100;
+            const bmi = weight / (heightInMeters * heightInMeters);
+
+            // 2. คำนวณ BMR ด้วยสูตร Mifflin-St Jeor
+            let bmr = 0;
+            if (gender === 'male') {
+                bmr = (10 * weight) + (6.25 * height) - (5 * age) + 5;
+            } else {
+                bmr = (10 * weight) + (6.25 * height) - (5 * age) - 161;
+            }
+
+            // 3. คำนวณ TDEE = BMR x ตัวคูณระดับกิจกรรม
+            const tdee = bmr * activityMultiplier;
+
+            // แปลผล BMI และคำแนะนำที่สุภาพ น่ารัก ไม่รุนแรง (เกณฑ์คนเอเชีย/ไทย)
+            let bmiCategory = "";
+            let badgeClass = "";
+            let advice = "";
+
+            if (bmi < 18.5) {
+                bmiCategory = "ผอมไปนิดนึงน้า";
+                badgeClass = "bg-[#B2DFDB] text-[#004D40] border-[#00897B]";
+                advice = "ลองเพิ่มสารอาหารที่มีประโยชน์ โปรตีน และคาร์โบไฮเดรตเชิงซ้อนในมื้ออาหารดูนะ ทานให้ครบ 5 หมู่ และออกกำลังกายเสริมกล้ามเนื้อเบาๆ จะช่วยให้ร่างกายแข็งแรงและมีน้ำมีนวลขึ้นครับ ";
+            } else if (bmi >= 18.5 && bmi < 23.0) {
+                bmiCategory = "หุ่นกำลังดีเลย!";
+                badgeClass = "bg-[#C8E6C9] text-[#1B5E20] border-[#43A047]";
+                advice = "ยอดเยี่ยมมาก! ยูมีสัดส่วนที่สมดุลและสุขภาพดีมากเลย รักษาระดับการทานอาหารที่มีประโยชน์ ดื่มน้ำให้เพียงพอ และขยับร่างกายสม่ำเสมอแบบนี้ต่อไปนะ ";
+            } else if (bmi >= 23.0 && bmi < 25.0) {
+                bmiCategory = "อวบอิ่มกำลังน่ารัก";
+                badgeClass = "bg-[#FFF9C4] text-[#F57F17] border-[#FBC02D]";
+                advice = "น้ำหนักเกินเกณฑ์มาตรฐานมานิดเดียวเอง ลองค่อยๆ ปรับลดของหวาน ของมัน ของทอด และเพิ่มการเดินหรือออกกำลังกายเบาๆ วันละ 20-30 นาที รับรองว่าสุขภาพจะเป๊ะขึ้นแน่นอนครับ ";
+            } else if (bmi >= 25.0 && bmi < 30.0) {
+                bmiCategory = "ตุ้ยนุ้ยไปหน่อยนะ";
+                badgeClass = "bg-[#FFE0B2] text-[#E65100] border-[#FB8C00]";
+                advice = "เริ่มมีน้ำหนักเกินเกณฑ์แล้ว ค่อยๆ ดูแลตัวเองไปทีละก้าวนะ ลองควบคุมพลังงานให้อยู่ประมาณ " + Math.round(tdee - 300) + " - " + Math.round(tdee - 500) + " kcal/วัน เน้นผัก ผลไม้ไม่หวานจัด และโปรตีนดีๆ เป็นกำลังใจให้เสมอครับ ";
+            } else {
+                bmiCategory = "กอดๆ มาดูแลตัวเองกันนะ";
+                badgeClass = "bg-[#FFCCBC] text-[#BF360C] border-[#F4511E]";
+                advice = "เพื่อสุขภาพที่ดีในระยะยาว มาเริ่มดูแลตัวเองแบบไม่หักโหมกันเถอะ ลองปรึกษาแพทย์หรือนักโภชนาการเพื่อวางแผนการทานอาหารและการออกกำลังกายที่ปลอดภัยและเหมาะกับร่างกายของยูนะ สู้ๆ ครับ! ";
+            }
+
+            // แสดงผลลัพธ์ลงในหน้าจอ
+            document.getElementById('bmiValue').textContent = bmi.toFixed(2);
+            document.getElementById('bmiLabel').textContent = bmiCategory;
+            document.getElementById('tdeeValue').textContent = Math.round(tdee).toLocaleString();
+            document.getElementById('bmrValue').textContent = Math.round(bmr).toLocaleString();
+            document.getElementById('adviceText').textContent = advice;
+
+            const statusBadge = document.getElementById('statusBadge');
+            statusBadge.textContent = bmiCategory;
+            statusBadge.className = `px-3 py-1 rounded-full text-xs font-bold border-2 ${badgeClass}`;
+
+            // เก็บข้อมูลล่าสุดไว้เตรียมบันทึก
+            latestCalculation = {
+                date: new Date().toLocaleDateString('th-TH', { day: '2-digit', month: 'short', year: '2-digit' }) + ' ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }),
+                age: age,
+                weight: weight,
+                height: height,
+                bmi: parseFloat(bmi.toFixed(2)),
+                tdee: Math.round(tdee)
+            };
+
+            // ซ่อนข้อความแจ้งบันทึกสำเร็จเก่า
+            document.getElementById('saveToast').classList.add('hidden');
+
+            // แสดงกล่องผลลัพธ์พร้อมแอนิเมชันเด้งดึ๋ง
+            resultBox.classList.remove('hidden');
+        }
+
+        // ฟังก์ชันดึงประวัติจาก localStorage
+        function getHealthHistory() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                console.error('อ่านข้อมูล localStorage ไม่สำเร็จ:', e);
+                return [];
+            }
+        }
+
+        // ฟังก์ชันบันทึกผลลัพธ์ล่าสุดลง localStorage
+        function saveCurrentRecord() {
+            if (!latestCalculation) return;
+
+            const history = getHealthHistory();
+            history.push({
+                id: Date.now(),
+                ...latestCalculation
+            });
+
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+
+            // แสดงข้อความแจ้งเตือนเล็กๆ
+            const toast = document.getElementById('saveToast');
+            toast.classList.remove('hidden');
+
+            // อัปเดตตารางและกราฟทันที
+            renderDashboard();
+        }
+
+        // ฟังก์ชันเปิด/ปิด My Health Dashboard
+        function toggleDashboard() {
+            const section = document.getElementById('dashboardSection');
+            section.classList.toggle('hidden');
+            if (!section.classList.contains('hidden')) {
+                renderDashboard();
+                section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        // ฟังก์ชันลบข้อมูลทีละรายการ
+        function deleteRecord(id) {
+            const history = getHealthHistory().filter(item => item.id !== id);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+            renderDashboard();
+        }
+
+        // ฟังก์ชันล้างประวัติทั้งหมด
+        function clearAllHistory() {
+            const history = getHealthHistory();
+            if (history.length === 0) return;
+            localStorage.removeItem(STORAGE_KEY);
+            renderDashboard();
+        }
+
+        // ฟังก์ชันแสดงผลตารางและกราฟ
+        function renderDashboard() {
+            const history = getHealthHistory();
+            const tbody = document.getElementById('historyTableBody');
+            const noDataMsg = document.getElementById('noChartDataMsg');
+            const canvas = document.getElementById('healthChart');
+
+            tbody.innerHTML = '';
+
+            if (history.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-choco-light">ยังไม่มีประวัติการบันทึกในสมุดสุขภาพครับ</td></tr>`;
+                canvas.classList.add('hidden');
+                noDataMsg.classList.remove('hidden');
+                if (healthChartInstance) {
+                    healthChartInstance.destroy();
+                    healthChartInstance = null;
+                }
+                return;
+            }
+
+            canvas.classList.remove('hidden');
+            noDataMsg.classList.add('hidden');
+
+            // สร้างแถวในตาราง (เรียงจากล่าสุดไปเก่าสุด)
+            const reversed = [...history].reverse();
+            reversed.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-cream/50 transition-colors';
+                tr.innerHTML = `
+                    <td class="p-3 text-xs sm:text-sm font-medium text-choco-dark whitespace-nowrap">${item.date}</td>
+                    <td class="p-3 text-center text-choco">${item.age}</td>
+                    <td class="p-3 text-center font-bold text-choco-dark">${item.weight}</td>
+                    <td class="p-3 text-center text-choco">${item.height}</td>
+                    <td class="p-3 text-center font-bold text-turq-dark">${item.bmi.toFixed(2)}</td>
+                    <td class="p-3 text-center font-bold text-choco">${item.tdee.toLocaleString()}</td>
+                    <td class="p-3 text-center">
+                        <button onclick="deleteRecord(${item.id})" class="px-2 py-1 text-xs bg-cream-dark text-[#BF360C] rounded-lg hover:bg-[#FFCCBC] transition-colors cursor-pointer" title="ลบรายการนี้">ลบ</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // เตรียมข้อมูลสำหรับกราฟ (เรียงจากเก่าสุดไปล่าสุด)
+            const labels = history.map(item => item.date.split(' ')[0]);
+            const weightData = history.map(item => item.weight);
+            const bmiData = history.map(item => item.bmi);
+
+            // วาดกราฟด้วย Chart.js
+            if (healthChartInstance) {
+                healthChartInstance.destroy();
+            }
+
+            const ctx = canvas.getContext('2d');
+            healthChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'น้ำหนัก (kg)',
+                            data: weightData,
+                            borderColor: '#6D4C41',
+                            backgroundColor: 'rgba(109, 76, 65, 0.15)',
+                            borderWidth: 3,
+                            tension: 0.35,
+                            pointBackgroundColor: '#6D4C41',
+                            pointRadius: 5,
+                            fill: true
+                        },
+                        {
+                            label: 'BMI',
+                            data: bmiData,
+                            borderColor: '#00897B',
+                            backgroundColor: 'rgba(77, 182, 172, 0.15)',
+                            borderWidth: 3,
+                            tension: 0.35,
+                            pointBackgroundColor: '#4DB6AC',
+                            pointRadius: 5,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                font: { family: 'Mali', weight: 'bold' },
+                                color: '#4E342E'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { font: { family: 'Mali' }, color: '#6D4C41' },
+                            grid: { color: 'rgba(141, 110, 99, 0.15)' }
+                        },
+                        y: {
+                            ticks: { font: { family: 'Mali' }, color: '#6D4C41' },
+                            grid: { color: 'rgba(141, 110, 99, 0.15)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ฟังก์ชันสำหรับแถบเมนูด้านล่าง (Bottom Navigation)
+        function scrollToTop() {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function openKnowledge() {
+            document.getElementById('knowledgeModal').classList.remove('hidden');
+        }
+
+        function closeKnowledge() {
+            document.getElementById('knowledgeModal').classList.add('hidden');
+        }
+
+        function resetForm() {
+            document.getElementById('age').value = '';
+            document.getElementById('weight').value = '';
+            document.getElementById('height').value = '';
+            document.getElementById('activity').value = '1.55';
+            document.getElementById('welcomeBox').classList.remove('hidden');
+            document.getElementById('resultBox').classList.add('hidden');
+            document.getElementById('errorBox').classList.add('hidden');
+            scrollToTop();
+        }
+    </script>
+</body>
+</html>
